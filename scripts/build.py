@@ -4,6 +4,8 @@ Needs a GITHUB_TOKEN environment variable. Run: python scripts/build.py
 """
 import json
 import os
+import re
+import unicodedata
 import urllib.request
 from datetime import date
 from html import escape
@@ -15,6 +17,7 @@ BG, PANEL, LINE, TEXT, DIM, GREEN = "#0d1117", "#161b22", "#30363d", "#e6edf3", 
 LEVELS = ["#1c232c", "#1f4d2b", "#2f7d3b", "#4fa84f", GREEN]
 COLORS = {"Kotlin": "#a97bff", "Python": "#3572a5", "JavaScript": "#f1e05a", "CSS": "#8a63d2",
           "PowerShell": "#4d8fd6", "HTML": "#e34c26", "Shell": "#89e051", "Batchfile": "#c1f12e"}
+MAX_PROJECTS = 4
 FONT = {
     "R": "11110 10001 10001 11110 10100 10010 10001",
     "I": "11111 00100 00100 00100 00100 00100 11111",
@@ -24,8 +27,8 @@ FONT = {
     "K": "10001 10010 10100 11000 10100 10010 10001",
 }
 QUERY = """query($u:String!){user(login:$u){
- repositories(first:100,privacy:PUBLIC,ownerAffiliations:OWNER,isFork:false){
-  nodes{languages(first:20){edges{size node{name}}}}}
+ repositories(first:100,privacy:PUBLIC,ownerAffiliations:OWNER,isFork:false,orderBy:{field:PUSHED_AT,direction:DESC}){
+  nodes{name description url isArchived languages(first:20,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}
  contributionsCollection{contributionCalendar{totalContributions
   weeks{contributionDays{date weekday contributionCount}}}}}}"""
 
@@ -145,15 +148,82 @@ def heatmap(user):
     save("contributions.svg", 860, 226, "".join(b), "./contributions", "Contribution graph for the last year")
 
 
-def project(fname, name, lines, tags, color):
-    b = [rect(20, 58, 4, 26, color, 2), t(36, 79, name, 21, TEXT, 'font-weight="700"')]
-    b += [t(20, 116 + i * 23, s, 14.5, "#c9d1d9") for i, s in enumerate(lines)]
+def width(s):
+    """Width in character cells; Chinese and similar characters take two."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
+
+
+def clean(s):
+    """Removes invisible control characters, which would break the image."""
+    return " ".join("".join(c if unicodedata.category(c)[0] != "C" else " " for c in s or "").split())
+
+
+def clip(s, limit):
+    if width(s) <= limit:
+        return s
+    full = s
+    while s and width(s) > limit - 1:
+        s = s[:-1]
+    # Finish on a whole word when there is one
+    if not full[len(s):].startswith(" ") and " " in s:
+        s = s.rsplit(" ", 1)[0]
+    return s.rstrip(" ,.;:") + "…"
+
+
+def wrap(text, limit, max_lines):
+    lines, line = [], ""
+    for word in text.split():
+        if line and width(line + " " + word) > limit:
+            lines.append(line)
+            line = word
+        else:
+            line = (line + " " + word).strip()
+    lines.append(line)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines - 1] + [" ".join(lines[max_lines - 1:])]
+    return [clip(x, limit) for x in lines]
+
+
+def project(repo):
+    langs = [e["node"]["name"] for e in repo["languages"]["edges"]]
+    b = [rect(20, 58, 4, 26, COLORS.get(langs[0], DIM), 2),
+         t(36, 79, clip(repo["name"], 29), 21, TEXT, 'font-weight="700"')]
+    text = repo["description"] or "No description yet."
+    b += [t(20, 116 + i * 23, s, 14.5, "#c9d1d9") for i, s in enumerate(wrap(text, 40, 3))]
     x = 20
-    for tag in tags:
-        w = len(tag) * 8 + 20
+    for tag in langs[:3]:
+        w = width(tag) * 8 + 20
+        if x + w > 380:
+            break
         b.append(rect(x, 186, w, 26, PANEL, 13, f'stroke="{LINE}"') + t(x + w / 2, 204, tag, 13, DIM, 'text-anchor="middle"'))
         x += w + 8
-    save(fname, 400, 232, "".join(b), "project", name + ". " + " ".join(lines))
+    fname = f'project-{repo["name"]}.svg'
+    save(fname, 400, 232, "".join(b), "project", repo["name"] + ". " + text)
+    return fname
+
+
+def projects(user):
+    """Draws a card for each of the newest projects and lists them in the README."""
+    shown = [r for r in user["repositories"]["nodes"]
+             if r["languages"]["edges"] and not r["isArchived"] and r["name"].lower() != USER.lower()][:MAX_PROJECTS]
+    files, links = set(), []
+    for r in shown:
+        r["description"] = clean(r["description"])
+        f = project(r)
+        files.add(f)
+        alt = escape(r["name"] + (": " + r["description"] if r["description"] else ""))
+        links.append(f'<a href="{escape(r["url"])}"><img src="./assets/{f}" width="400" alt="{alt}" /></a>')
+    for old in OUT.glob("project-*.svg"):
+        if old.name not in files:
+            old.unlink()
+    readme = OUT.parent / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    start, end = "<!-- projects:start -->", "<!-- projects:end -->"
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise SystemExit("README.md is missing its project markers")
+    block = start + "\n" + "\n".join(links) + "\n" + end
+    text = re.sub(re.escape(start) + ".*?" + re.escape(end), lambda m: block, text, flags=re.S)
+    readme.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
@@ -163,9 +233,4 @@ if __name__ == "__main__":
     portrait()
     stats(data)
     heatmap(data)
-    project("liliang.svg", "Lìliàng 力量",
-            ["Android workout tracker for lifting,", "running and martial arts, with an", "ink-on-paper look."],
-            ["Kotlin", "Android"], COLORS["Kotlin"])
-    project("firefox.svg", "Firefox Workspace",
-            ["Turns Firefox's new tab into a", "workspace with several websites", "open side by side."],
-            ["JavaScript", "CSS", "PowerShell"], COLORS["JavaScript"])
+    projects(data)

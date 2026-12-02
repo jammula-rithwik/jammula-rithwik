@@ -9,8 +9,10 @@
 
 <h3><code>rithwik@github ~ $ ls projects/</code></h3>
 
-<a href="https://github.com/jammula-rithwik/liliang"><img src="./assets/liliang.svg" width="400" alt="Lìliàng: Android workout tracker" /></a>
-<a href="https://github.com/jammula-rithwik/firefox-workspace"><img src="./assets/firefox.svg" width="400" alt="Firefox Workspace: several websites side by side in a new tab" /></a>
+<!-- projects:start -->
+<a href="https://github.com/jammula-rithwik/firefox-workspace"><img src="./assets/project-firefox-workspace.svg" width="400" alt="firefox-workspace: A multi-panel new-tab workspace for Firefox on Windows" /></a>
+<a href="https://github.com/jammula-rithwik/liliang"><img src="./assets/project-liliang.svg" width="400" alt="liliang: Lìliàng 力量 — an ink-and-paper Android workout tracker for lifting, running and the martial arts. Progression engine, form tracker, 36 Chambers and an achievement seal album." /></a>
+<!-- projects:end -->
 
 <h3><code>rithwik@github ~ $ ./contributions.sh</code></h3>
 
