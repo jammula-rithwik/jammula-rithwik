@@ -4,7 +4,7 @@
 
 <h3><code>rithwik@github ~ $ whoami</code></h3>
 
-<img src="./assets/portrait.svg" width="400" alt="Portrait of Rithwik drawn in code characters" />
+<img src="./assets/portrait.svg" width="400" alt="Portrait of Rithwik drawn in green dots" />
 <img src="./assets/stats.svg" width="400" alt="Project, language and contribution stats" />
 
 <h3><code>rithwik@github ~ $ ls projects/</code></h3>

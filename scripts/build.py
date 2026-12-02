@@ -59,7 +59,7 @@ def save(name, w, h, body, title, label):
                    for i, c in enumerate(("#ff5f57", "#febc2e", "#28c840")))
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(label)}">
 <style>text{{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;white-space:pre}}
-.p{{animation:p .4s ease-out backwards}}@keyframes p{{from{{opacity:0}}}}
+.p{{animation:p .4s ease-out backwards}}@keyframes p{{from{{opacity:.35}}}}
 .c{{animation:c 1.1s steps(1) infinite}}@keyframes c{{50%{{opacity:0}}}}
 @media(prefers-reduced-motion:reduce){{.p,.c{{animation:none}}}}</style>
 <rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="12" fill="{BG}" stroke="{LINE}"/>
@@ -87,14 +87,16 @@ def header():
 def portrait():
     rows = (Path(__file__).parent / "portrait.txt").read_text(encoding="utf-8").splitlines()
     b = []
+    # Each digit is a brightness from 1 to 9, drawn as a dot: brighter means bigger
     for r, row in enumerate(rows):
-        # Each run of characters gets a fixed width, so it lines up in any font
-        start = len(row) - len(row.lstrip())
-        run = row.strip()
-        if run:
-            b.append(t(20 + start * 360 / 100, 48 + r * 4.95, run, 6.4, "#a5f08f",
-                       f'font-weight="700" textLength="{len(run) * 360 / 100:.2f}" xml:space="preserve" ' + appear(r * .04)))
-    save("portrait.svg", 400, 380, "".join(b), "./portrait", "Portrait drawn in code characters")
+        paths = ""
+        for level in "123456789":
+            d = "".join(f"M{20 + c * 3.4:.1f} {46 + r * 3.35:.1f}h0" for c, ch in enumerate(row) if ch == level)
+            if d:
+                paths += f'<path d="{d}" stroke-width="{0.6 + int(level) * 0.235:.2f}"/>'
+        if paths:
+            b.append(f'<g stroke="{GREEN}" stroke-linecap="round" {appear(r * .03)}>{paths}</g>')
+    save("portrait.svg", 400, 380, "".join(b), "./portrait", "Portrait drawn in green dots")
 
 
 def stats(user):
